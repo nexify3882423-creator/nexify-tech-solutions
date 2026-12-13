@@ -5,7 +5,8 @@ This update adds customer email/password and Google authentication, customer pro
 ## 1. Firebase Authentication
 1. Open Firebase Console → Authentication → Sign-in method.
 2. Enable **Email/Password** and **Google**.
-3. Add your deployed Cloudflare Worker domain to Authentication → Settings → Authorized domains.
+3. Add your deployed website hostname to Authentication → Settings → Authorized domains (for example, your `*.pages.dev` hostname if using Cloudflare Pages). Also ensure the `nexify-8bc28.firebaseapp.com` auth domain is present.
+4. In Google Cloud Console, make sure the OAuth consent screen is configured and the Firebase-managed Google provider is enabled. For a testing-mode consent screen, add the Google accounts that will test sign-in.
 4. Create the administrator account using `whb4912@gmail.com` and verify that email address. The admin dashboard requires that exact email and a verified email token.
 
 ## 2. Firestore
@@ -20,7 +21,7 @@ Admin replies are always saved in the customer's website inbox. To also deliver 
 1. Upgrade the Firebase project to the Blaze billing plan if Firebase requires it for Cloud Functions.
 2. Create a SendGrid account and verify a sender identity for `whb4912@gmail.com` (or replace the sender in `functions/index.js` with your verified sender).
 3. From the project directory, install Firebase CLI and sign in: `npm install -g firebase-tools` then `firebase login`.
-4. Initialize/select the existing Firebase project `nexify-60191` and configure Functions.
+4. Initialize/select the existing Firebase project `nexify-8bc28` and configure Functions.
 5. In the `functions` directory run `npm install`.
 6. From the project root set the secret: `firebase functions:secrets:set SENDGRID_API_KEY`.
 7. Deploy: `firebase deploy --only functions`.

@@ -1,6 +1,6 @@
 import { auth, db } from './firebase.js';
 import {
-  createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup,
+  createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, getRedirectResult,
   GoogleAuthProvider, sendEmailVerification, signOut, onAuthStateChanged
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import {
@@ -90,6 +90,21 @@ async function saveProfile(user, extra={}){
   else await setDoc(ref,{...profile,createdAt:serverTimestamp()});
 }
 const provider=new GoogleAuthProvider();
+provider.addScope('email');
+provider.addScope('profile');
+provider.setCustomParameters({ prompt: 'select_account' });
+
+// Complete Google sign-in if Firebase returned from the redirect flow.
+getRedirectResult(auth).then(async result => {
+  if (result?.user) {
+    await saveProfile(result.user);
+    status('authStatus', 'Signed in with Google.');
+    toast('Welcome to Nexify.');
+  }
+}).catch(error => {
+  console.error('Google redirect sign-in:', error);
+  status('authStatus', 'Google sign-in failed. Check Firebase Authorized domains and Google provider settings.', true);
+});
 $('#signupForm')?.addEventListener('submit',async e=>{
   e.preventDefault(); const f=e.currentTarget,d=new FormData(f),btn=$('button[type=submit]',f); btn.disabled=true; status('authStatus','Creating your account…');
   try{
@@ -107,7 +122,37 @@ $('#loginForm')?.addEventListener('submit',async e=>{
   catch(err){const msg=err.code==='auth/user-not-found'||err.code==='auth/invalid-credential'?'No account found with these details. Please sign up or check your password.':err.code==='auth/wrong-password'?'Incorrect password. Please try again.':'Unable to sign in. Please try again.';status('authStatus',msg,true);}
   finally{btn.disabled=false;}
 });
-$('#googleSignIn')?.addEventListener('click',async()=>{try{const cred=await signInWithPopup(auth,provider);await saveProfile(cred.user);status('authStatus','Signed in with Google.');}catch(e){console.error(e);status('authStatus','Google sign-in was not completed. Please try again.',true);}});
+$('#googleSignIn')?.addEventListener('click', async () => {
+  const button = $('#googleSignIn');
+  if (button) button.disabled = true;
+  status('authStatus', 'Connecting to Google…');
+  try {
+    const cred = await signInWithPopup(auth, provider);
+    await saveProfile(cred.user);
+    status('authStatus', 'Signed in with Google.');
+    toast('Welcome to Nexify.');
+  } catch (error) {
+    console.error('Google popup sign-in:', error);
+    // Redirect is a reliable fallback when the browser blocks popups.
+    if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment'].includes(error.code)) {
+      try {
+        await signInWithRedirect(auth, provider);
+        return;
+      } catch (redirectError) {
+        console.error('Google redirect fallback:', redirectError);
+      }
+    }
+    const messages = {
+      'auth/unauthorized-domain': 'This website domain is not authorized in Firebase Authentication.',
+      'auth/operation-not-allowed': 'Google sign-in is not enabled in Firebase Authentication.',
+      'auth/popup-closed-by-user': 'Google sign-in was closed before completion.',
+      'auth/cancelled-popup-request': 'Another Google sign-in window is already open.'
+    };
+    status('authStatus', messages[error.code] || 'Google sign-in failed. Check Firebase settings and try again.', true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+});
 
 onAuthStateChanged(auth,async user=>{
   currentUser=user; isAdmin=!!user&&user.email?.toLowerCase()===ADMIN_EMAIL;
