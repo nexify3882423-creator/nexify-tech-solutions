@@ -1,0 +1,69 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == "whb4912@gmail.com"
+        && request.auth.token.email_verified == true;
+    }
+
+    // Public website visitors can submit enquiries. Only the admin can read them.
+    match /inquiries/{inquiryId} {
+      allow create: if request.resource.data.keys().hasAll([
+          "name", "email", "service", "message", "createdAt", "source"
+        ])
+        && request.resource.data.keys().hasOnly([
+          "name", "email", "service", "message", "createdAt", "source"
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.email is string
+        && request.resource.data.email.size() <= 160
+        && request.resource.data.service is string
+        && request.resource.data.service.size() <= 100
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 10
+        && request.resource.data.message.size() <= 4000
+        && request.resource.data.source == "website"
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if isAdmin();
+    }
+
+    match /careerApplications/{applicationId} {
+      allow create: if request.resource.data.keys().hasAll([
+          "name", "email", "area", "createdAt", "source"
+        ])
+        && request.resource.data.keys().hasOnly([
+          "name", "email", "area", "createdAt", "source"
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.email is string
+        && request.resource.data.email.size() <= 160
+        && request.resource.data.area is string
+        && request.resource.data.area.size() <= 120
+        && request.resource.data.source == "website"
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Products are public to read; only the verified admin can manage them.
+    match /products/{productId} {
+      allow read: if true;
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(["name", "description", "url", "createdAt"])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 500;
+      allow update, delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
