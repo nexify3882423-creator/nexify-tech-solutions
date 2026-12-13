@@ -18,6 +18,42 @@ const dateText = ts => ts?.toDate ? ts.toDate().toLocaleString() : 'Just now';
 const safeUrl = value => /^https:\/\//i.test(String(value||'')) ? String(value) : '';
 $('#year') && ($('#year').textContent=new Date().getFullYear());
 
+// Top navigation authentication dialog.
+const authModal = $('#authModal');
+const setAuthMode = mode => {
+  const login = mode === 'login';
+  $('#loginPanel').hidden = !login;
+  $('#signupPanel').hidden = login;
+  $('#showLogin').classList.toggle('active', login);
+  $('#showSignup').classList.toggle('active', !login);
+  $('#showLogin').setAttribute('aria-selected', String(login));
+  $('#showSignup').setAttribute('aria-selected', String(!login));
+  $('#authTitle').innerHTML = login ? 'Welcome to <em>Nexify.</em>' : 'Join <em>Nexify.</em>';
+  status('authStatus', '');
+};
+const openAuth = mode => {
+  if (!authModal) return;
+  setAuthMode(mode);
+  authModal.hidden = false;
+  authModal.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('auth-open');
+  (mode === 'login' ? $('#loginForm') : $('#signupForm'))?.querySelector('input')?.focus();
+};
+const closeAuth = () => {
+  if (!authModal) return;
+  authModal.hidden = true;
+  authModal.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('auth-open');
+};
+$('#openLogin')?.addEventListener('click', () => openAuth('login'));
+$('#openSignup')?.addEventListener('click', () => openAuth('signup'));
+$('#showLogin')?.addEventListener('click', () => setAuthMode('login'));
+$('#showSignup')?.addEventListener('click', () => setAuthMode('signup'));
+$('#closeAuth')?.addEventListener('click', closeAuth);
+$$('[data-close-auth]').forEach(el => el.addEventListener('click', closeAuth));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAuth(); });
+
+
 // Mobile navigation and scroll reveals.
 const menuToggle=$('#menuToggle'), mainNav=$('#mainNav');
 menuToggle?.addEventListener('click',()=>{const open=mainNav.classList.toggle('open');menuToggle.setAttribute('aria-expanded',String(open));});
