@@ -195,7 +195,19 @@ loadPublicProducts();
 // Admin authentication and dashboard.
 const loginPanel=$('#adminLoginPanel'),dashboard=$('#adminDashboard'),logoutButton=$('#adminLogout');
 function updateAdminState(){const allowed=isAdmin&&currentUser?.emailVerified;loginPanel.hidden=!!allowed;dashboard.hidden=!allowed;logoutButton.hidden=!allowed;if(isAdmin&&!currentUser.emailVerified)status('adminStatus','Please verify the administrator email address before accessing the dashboard.',true);if(allowed)loadAdminData();}
-async function refreshAdminView(){if(authReady)updateAdminState();}
+async function refreshAdminView(){
+ if(!authReady){loginPanel.hidden=true;dashboard.hidden=true;return;}
+ updateAdminState();
+}
+$('#adminRefresh')?.addEventListener('click',()=>loadAdminData());
+$('#cancelProductEdit')?.addEventListener('click',resetProductForm);
+function resetProductForm(){
+ const f=$('#productForm'); if(!f)return;
+ f.reset(); f.elements.productId.value='';
+ $('#saveProductButton').textContent='Save product';
+ $('#cancelProductEdit').hidden=true;
+ status('productStatus','');
+}
 $('#adminLoginForm')?.addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget,d=new FormData(f),btn=$('button[type=submit]',f);btn.disabled=true;status('adminStatus','Signing in…');try{await signInWithEmailAndPassword(auth,String(d.get('email')).trim().toLowerCase(),String(d.get('password')));if(auth.currentUser?.email?.toLowerCase()!==ADMIN_EMAIL){await signOut(auth);throw new Error('not-admin');}if(!auth.currentUser.emailVerified){await sendEmailVerification(auth.currentUser);throw new Error('verify-email');}status('adminStatus','Administrator signed in.');}catch(err){status('adminStatus',err.message==='not-admin'?'This account is not authorized.':err.message==='verify-email'?'Please verify the administrator email. A verification email has been sent.':'Sign-in failed. Check your email and password.',true);}finally{btn.disabled=false;}});
 logoutButton?.addEventListener('click',()=>signOut(auth));
 async function loadAdminData(){
@@ -211,21 +223,48 @@ async function loadAdminData(){
   ]);
   $('#adminStats').innerHTML=[['Registered users',users.size],['Service orders',orders.size],['Messages',messages.size],['Products',products.size]].map(([a,b])=>`<div class="admin-stat"><b>${b}</b><span>${a}</span></div>`).join('');
   $('#adminUsers').innerHTML=users.empty?'No registered users yet.':users.docs.map(s=>{const d=s.data();return `<div class="admin-row"><span><b>${esc(d.name||'Customer')}</b><br>${esc(d.email)}</span><small>${dateText(d.createdAt)}</small></div>`}).join('');
-  $('#adminOrders').innerHTML=orders.empty?'No service orders yet.':orders.docs.map(s=>{const d=s.data();return `<article class="admin-row admin-order"><div><b>${esc(d.service)}</b><p>${esc(d.name)} · ${esc(d.email)}</p><p>${esc(d.details)}</p><small>${dateText(d.createdAt)}</small></div><div><select class="order-status" data-id="${s.id}"><option ${d.status==='Pending'?'selected':''}>Pending</option><option ${d.status==='In Progress'?'selected':''}>In Progress</option><option ${d.status==='Completed'?'selected':''}>Completed</option><option ${d.status==='Cancelled'?'selected':''}>Cancelled</option></select><button class="small-action reply-order" data-uid="${esc(d.uid)}" data-email="${esc(d.email)}">Message customer</button></div></article>`}).join('');
+  $('#adminOrders').innerHTML=orders.empty?'No service orders yet.':orders.docs.map(s=>{const d=s.data();return `<article class="admin-row admin-order"><div><b>${esc(d.service)}</b><p>${esc(d.name)} · ${esc(d.email)}</p><p>${esc(d.details)}</p><small>${dateText(d.createdAt)}</small></div><div><select class="order-status" data-id="${s.id}"><option ${d.status==='Pending'?'selected':''}>Pending</option><option ${d.status==='In Progress'?'selected':''}>In Progress</option><option ${d.status==='Completed'?'selected':''}>Completed</option><option ${d.status==='Cancelled'?'selected':''}>Cancelled</option></select><button class="small-action reply-order" data-uid="${esc(d.uid)}" data-email="${esc(d.email)}">Message customer</button><button class="small-action delete-order" data-id="${s.id}">Delete</button></div></article>`}).join('');
   $$('.order-status').forEach(el=>el.addEventListener('change',async()=>{try{await updateDoc(doc(db,'serviceOrders',el.dataset.id),{status:el.value,updatedAt:serverTimestamp()});toast('Order status updated.');}catch(e){toast('Could not update order.');}}));
   $$('.reply-order').forEach(el=>el.addEventListener('click',()=>{const email=el.dataset.email;const text=prompt(`Write a message to ${email}:`);if(text?.trim())sendAdminMessage(el.dataset.uid,email,text.trim());}));
+  $$('.delete-order').forEach(b=>b.addEventListener('click',async()=>{if(confirm('Permanently delete this service request?')){await deleteDoc(doc(db,'serviceOrders',b.dataset.id));loadAdminData();}}));
   $('#adminMessages').innerHTML=messages.empty?'No customer messages yet.':messages.docs.map(s=>{const d=s.data();return `<article class="admin-row"><div><b>${esc(d.sender==='admin'?'Nexify Support':(d.name||'Customer'))}</b> · ${esc(d.email)}<p>${esc(d.message)}</p><small>${dateText(d.createdAt)}</small></div>${d.sender==='customer'?`<button class="small-action message-reply" data-uid="${esc(d.uid)}" data-email="${esc(d.email)}">Reply</button>`:''}</article>`}).join('');
   $$('.message-reply').forEach(el=>el.addEventListener('click',()=>{const text=prompt(`Reply to ${el.dataset.email}:`);if(text?.trim())sendAdminMessage(el.dataset.uid,el.dataset.email,text.trim());}));
-  $('#productList').innerHTML=products.empty?'No products added yet.':products.docs.map(s=>{const d=s.data();return `<div class="admin-row"><span><b>${esc(d.name)}</b><br>${esc(d.category||'Product')} · ${d.published?'Published':'Hidden'}<br>${esc(d.description)}</span><button class="small-action toggle-product" data-id="${s.id}" data-published="${!!d.published}">${d.published?'Unpublish':'Publish'}</button><button class="small-action delete-product" data-id="${s.id}">Delete</button></div>`}).join('');
-  $$('.toggle-product').forEach(b=>b.addEventListener('click',async()=>{await updateDoc(doc(db,'products',b.dataset.id),{published:b.dataset.published!=='true',updatedAt:serverTimestamp()});loadAdminData();}));
-  $$('.delete-product').forEach(b=>b.addEventListener('click',async()=>{if(confirm('Delete this product?')){await deleteDoc(doc(db,'products',b.dataset.id));loadAdminData();}}));
-  $('#inquiryList').innerHTML=inquiries.empty?'No enquiries.':inquiries.docs.map(s=>{const d=s.data();return `<div class="admin-row"><span><b>${esc(d.name)}</b> · ${esc(d.email)}<p>${esc(d.service)} — ${esc(d.message)}</p></span><small>${dateText(d.createdAt)}</small></div>`}).join('');
-  $('#careerList').innerHTML=careers.empty?'No applications.':careers.docs.map(s=>{const d=s.data();return `<div class="admin-row"><span><b>${esc(d.name)}</b> · ${esc(d.email)}<p>${esc(d.area)}</p></span><small>${dateText(d.createdAt)}</small></div>`}).join('');
+  $('#productList').innerHTML=products.empty?'No products added yet.':products.docs.map(s=>{const d=s.data();return `<div class="admin-row"><span><b>${esc(d.name)}</b><br>${esc(d.category||'Product')} · ${d.published?'Published':'Hidden'}<br>${esc(d.description)}</span><div class="admin-row-actions"><button class="small-action edit-product" data-id="${s.id}">Edit</button><button class="small-action toggle-product" data-id="${s.id}" data-published="${!!d.published}">${d.published?'Unpublish':'Publish'}</button><button class="small-action delete-product" data-id="${s.id}">Delete</button></div></div>`}).join('');
+  $$('.edit-product').forEach(b=>b.addEventListener('click',()=>{const s=products.docs.find(x=>x.id===b.dataset.id);if(!s)return;const d=s.data(),f=$('#productForm');for(const key of ['name','category','description','imageUrl','websiteUrl','playStoreUrl','appStoreUrl','githubUrl','price','priceLabel'])if(f.elements[key])f.elements[key].value=d[key]??'';f.elements.published.checked=!!d.published;f.elements.productId.value=s.id;$('#saveProductButton').textContent='Update product';$('#cancelProductEdit').hidden=false;f.scrollIntoView({behavior:'smooth',block:'center'});}));
+  $$('.toggle-product').forEach(b=>b.addEventListener('click',async()=>{await updateDoc(doc(db,'products',b.dataset.id),{published:b.dataset.published!=='true',updatedAt:serverTimestamp()});loadAdminData();loadPublicProducts();}));
+  $$('.delete-product').forEach(b=>b.addEventListener('click',async()=>{if(confirm('Delete this product?')){await deleteDoc(doc(db,'products',b.dataset.id));loadAdminData();loadPublicProducts();}}));
+  $('#inquiryList').innerHTML=inquiries.empty?'No enquiries.':inquiries.docs.map(s=>{const d=s.data();return `<div class="admin-row"><span><b>${esc(d.name)}</b> · ${esc(d.email)}<p>${esc(d.service)} — ${esc(d.message)}</p><small>${dateText(d.createdAt)}</small></span><div class="admin-row-actions"><a class="small-action" href="mailto:${encodeURIComponent(d.email)}?subject=${encodeURIComponent('Nexify enquiry follow-up')}">Email</a><button class="small-action delete-inquiry" data-id="${s.id}">Delete</button></div></div>`}).join('');
+  $$('.delete-inquiry').forEach(b=>b.addEventListener('click',async()=>{if(confirm('Delete this enquiry?')){await deleteDoc(doc(db,'inquiries',b.dataset.id));loadAdminData();}}));
+  $('#careerList').innerHTML=careers.empty?'No applications.':careers.docs.map(s=>{const d=s.data();return `<div class="admin-row"><span><b>${esc(d.name)}</b> · ${esc(d.email)}<p>${esc(d.area)}</p><small>${dateText(d.createdAt)}</small></span><div class="admin-row-actions"><a class="small-action" href="mailto:${encodeURIComponent(d.email)}?subject=${encodeURIComponent('Nexify career application')}">Email</a><button class="small-action delete-career" data-id="${s.id}">Delete</button></div></div>`}).join('');
+  $$('.delete-career').forEach(b=>b.addEventListener('click',async()=>{if(confirm('Delete this application?')){await deleteDoc(doc(db,'careerApplications',b.dataset.id));loadAdminData();}}));
  }catch(e){console.error(e);status('adminDataStatus','Unable to load dashboard data. Deploy the updated Firestore rules and create required indexes if prompted.',true);}
 }
 async function sendAdminMessage(uid,email,message){try{await addDoc(collection(db,'customerMessages'),{uid,email,sender:'admin',name:'Nexify Support',message,createdAt:serverTimestamp(),read:false});await addDoc(collection(db,'mailQueue'),{to:email,subject:'A new message from Nexify Tech Solutions',text:message,createdAt:serverTimestamp()});toast('Reply saved. Email delivery requires the configured mail function.');loadAdminData();}catch(e){console.error(e);toast('Could not send the reply.');}}
 $('#productForm')?.addEventListener('submit',async e=>{
- e.preventDefault();if(!isAdmin||!currentUser?.emailVerified)return;const f=e.currentTarget,d=new FormData(f),btn=$('button[type=submit]',f);btn.disabled=true;status('productStatus','Saving product…');
- try{const price=String(d.get('price')||'').trim();await addDoc(collection(db,'products'),{name:String(d.get('name')).trim(),description:String(d.get('description')).trim(),category:String(d.get('category')||'Digital Product'),imageUrl:safeUrl(d.get('imageUrl')),websiteUrl:safeUrl(d.get('websiteUrl')),playStoreUrl:safeUrl(d.get('playStoreUrl')),appStoreUrl:safeUrl(d.get('appStoreUrl')),githubUrl:safeUrl(d.get('githubUrl')),price:price?Number(price):null,priceLabel:String(d.get('priceLabel')||''),published:d.get('published')==='on',createdAt:serverTimestamp(),updatedAt:serverTimestamp()});f.reset();status('productStatus','Product saved successfully.');loadAdminData();loadPublicProducts();}
- catch(err){console.error(err);status('productStatus','Could not save product. Check Firestore rules.',true);}finally{btn.disabled=false;}
+ e.preventDefault();
+ if(!isAdmin||!currentUser?.emailVerified){status('productStatus','Administrator access required.',true);return;}
+ const f=e.currentTarget,d=new FormData(f),btn=$('#saveProductButton');
+ btn.disabled=true;status('productStatus','Saving product…');
+ try{
+  const price=String(d.get('price')||'').trim();
+  const payload={
+   name:String(d.get('name')||'').trim(),
+   description:String(d.get('description')||'').trim(),
+   category:String(d.get('category')||'Digital Product'),
+   imageUrl:safeUrl(d.get('imageUrl')),
+   websiteUrl:safeUrl(d.get('websiteUrl')),
+   playStoreUrl:safeUrl(d.get('playStoreUrl')),
+   appStoreUrl:safeUrl(d.get('appStoreUrl')),
+   githubUrl:safeUrl(d.get('githubUrl')),
+   price:price?Number(price):null,
+   priceLabel:String(d.get('priceLabel')||''),
+   published:d.get('published')==='on',
+   updatedAt:serverTimestamp()
+  };
+  const productId=String(d.get('productId')||'').trim();
+  if(productId){await updateDoc(doc(db,'products',productId),payload);status('productStatus','Product updated successfully.');}
+  else{await addDoc(collection(db,'products'),{...payload,createdAt:serverTimestamp()});status('productStatus','Product added successfully.');}
+  resetProductForm();loadAdminData();loadPublicProducts();
+ }catch(err){console.error(err);status('productStatus','Could not save product. Check Firestore rules and required fields.',true);}
+ finally{btn.disabled=false;}
 });

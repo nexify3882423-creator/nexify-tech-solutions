@@ -39,3 +39,23 @@ Sign in to `#admin`. Add an app, website, or software project, include any avail
 - Admin permissions are enforced by Firestore Rules using the verified `whb4912@gmail.com` account; hiding the admin UI is not the security boundary.
 - The registered users view shows profiles created after this update. Firebase Authentication users created before this profile feature will appear after they sign in once, unless migrated separately.
 - Admin dashboard queries are limited to the most recent 200 users/orders/messages per list.
+
+
+## Administrator account
+
+The single permitted administrator email in this build is `whb4912@gmail.com`.
+The website does not contain or expose an administrator password. Create this account
+in Firebase Authentication (Email/Password provider), set a strong unique password,
+sign in once and verify the email address. Only this verified email is accepted by
+the admin route and Firestore admin rules. Do not share the password or put it in source
+code. If you change the admin email, update `ADMIN_EMAIL` in `app.js` and the matching
+email check in `firestore.rules` together.
+
+## Admin dashboard coverage
+
+The dashboard supports viewing registered profile records, reviewing service orders,
+changing order status, replying to customers, adding/editing/publishing/unpublishing/
+deleting product listings, reviewing contact enquiries and career applications, and
+emailing enquiry/career contacts using the visitor-provided email address. Static
+company sections (hero, about, service descriptions, team and legal copy) remain
+maintained in `index.html`/source code; they are not yet a no-code CMS.

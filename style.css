@@ -29,3 +29,10 @@
 .auth-submit,.auth-google{width:100%;justify-content:center;margin-top:8px}.auth-google{color:#10203a;border-color:#dbe2ed}.auth-dialog .form-status{min-height:1.5em;margin:12px 0 0;font-size:13px}
 @keyframes authFade{from{opacity:0}to{opacity:1}}@keyframes authRise{from{opacity:0;transform:translateY(18px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:760px){.main-nav .nav-auth-btn{width:100%;text-align:center}.auth-dialog{padding:28px 22px}.site-header{gap:12px}}
+
+/* Admin management controls */
+.admin-toolbar,.admin-row-actions,.form-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.admin-toolbar{justify-content:space-between;margin:18px 0 24px;padding:16px;border:1px solid rgba(255,255,255,.12);border-radius:14px}
+.admin-toolbar p{margin:0;max-width:680px}
+.admin-row-actions .small-action,.admin-row-actions a{white-space:nowrap}
+.admin-row{gap:16px}
